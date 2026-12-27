@@ -2,10 +2,15 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { chromium } = require("playwright-core");
+const engine = process.env.BROWSER || "chromium";
+if (!["chromium", "firefox", "webkit"].includes(engine))
+  throw Error("Unknown BROWSER");
+const driver = require("playwright-core")[engine];
 async function check() {
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROME || undefined,
+  const browser = await driver.launch({
+    executablePath:
+      process.env.BROWSER_PATH ||
+      (engine === "chromium" ? process.env.CHROME : undefined),
   });
   try {
     const page = await browser.newPage({

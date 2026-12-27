@@ -6,6 +6,21 @@
   <a href="https://bianyh.github.io/AgentTown/"><img src="demo.gif" width="100%" alt="AgentTown · interactive demo with fictional data"></a>
 </div>
 
+## Go live with one command
+
+Run from the downloaded project with Node.js 22+. No npm install is needed. Choose only the log sources you want to include.
+
+```sh
+node tools/live.cjs --codex --claude
+```
+
+Open the `http://127.0.0.1:…/?live=1` address printed in your terminal. Use either flag alone, `--folder ./my-logs` for a dedicated folder or `--file ./session.jsonl` to pin an individual log. Press Ctrl+C to stop.
+
+- `--codex` reads the sessions folder under `CODEX_HOME` or `~/.codex`. `--claude` reads projects under `CLAUDE_CONFIG_DIR` or `~/.claude`.
+- The helper binds to loopback. It scans on browser requests and returns only activity types, timing, counts, tool states, vendor labels and temporary desk IDs. No filenames, prompts or command text are sent to the viewer. The browser hides **Show details** in this mode.
+- Up to six pinned or recently modified files are shown. Discovery looks four subdirectories deep and stops at 1,600 directory entries or 400 logs per root. The last 2 MB of each log drive totals and the most recent 60 events go to the viewer. Use explicit files if your session tree is larger.
+- **GIF ↓** creates a six-second, 576 × 360 animated postcard. It samples the full timeline for imported snapshots and animates the latest poses for a live team. It draws only the office with fictional aliases. Review activity patterns before sharing.
+
 ## From a terminal to a tiny team
 
 1. [Enter the office](https://bianyh.github.io/AgentTown/). Try **Moonlight**, press **1–6** to pick a desk, or use **Space** to freeze the scene.
@@ -39,9 +54,9 @@ Use the camera for a 1728 × 1080 PNG. The postcard substitutes fictional names 
 
 ## Privacy and limits
 
-- Parsing happens in the page. Filenames and text are hidden by default. **Show details** can reveal sensitive data. Imported data stays in memory only.
+- With direct browser import, parsing happens in the page. Filenames and text are hidden by default. **Show details** can reveal sensitive data. Imported data stays in memory only.
 - The viewer reads the last 2 MB per file. Snapshot replay uses at most 5,000 recent events per file. The feed displays the latest 60 matches.
-- Folder discovery stops after four nested directory levels, 400 candidate logs or 1,500 entries. For larger folders, choose individual files. Background tabs can poll more slowly.
+- Browser folder discovery stops after four nested directory levels, 400 candidate logs or 1,500 entries. For larger folders, choose individual files. Background tabs can poll more slowly.
 - Totals are derived from available records. A cumulative token report can include earlier work outside the visible slice. Unknown record types, incomplete lines and private reasoning blocks are ignored.
 
 ## Run locally
@@ -54,11 +69,9 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 Open [127.0.0.1:8080](http://127.0.0.1:8080/). Press **?** for help. Switch between English and Chinese in the header.
 
-
-
 ## Tests and contributions
 
-Use Node.js 22+ for the tests. The browser checks use Playwright Core with a local Chromium executable.
+Use Node.js 22+ for the tests. The browser checks use Playwright Core. The default engine is Chromium. Set `BROWSER=firefox` or `BROWSER=webkit` for another Playwright engine and `BROWSER_PATH` to specify a matching binary.
 
 ```sh
 node --test tests/*.test.cjs
@@ -72,3 +85,5 @@ When reporting a bug, include a minimal example with fictional data, browser ver
 ## License
 
 [MIT](LICENSE) · Self-hosted fonts distributed via Fontsource · [jetbrains-mono](assets/jetbrains-mono-LICENSE.txt) · [silkscreen](assets/silkscreen-LICENSE.txt) · [space-grotesk](assets/space-grotesk-LICENSE.txt)
+
+[gifenc 1.0.3](vendor/gifenc-LICENSE.txt) · [Source](https://github.com/mattdesl/gifenc)

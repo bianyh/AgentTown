@@ -35,6 +35,8 @@
     <link rel="preload" as="script" href="office.js" />
     <link rel="preload" as="script" href="watch.js" />
     <link rel="preload" as="script" href="app.js" />
+    <link rel="preload" as="script" href="vendor/gifenc.js" />
+    <link rel="preload" as="script" href="gif.js" />
   </head>
   <body style="--accent: #8bf5bf; --bg: #101819" class="dark">
     <a href="#main" class="skip" data-zh="跳到内容">Skip to content</a>
@@ -101,6 +103,14 @@
               <option value="day" data-zh="晴空">Daylight</option>
               <option value="rain" data-zh="雨季">Rainy city</option>
             </select>
+            <button
+              class="mini"
+              id="gif"
+              aria-label="Save anonymous GIF"
+              title="Export animated postcard"
+            >
+              GIF ↓
+            </button>
             <button
               class="bare"
               id="photo"
@@ -191,6 +201,14 @@
             Pick only the sessions you want to see. Supports Codex, Claude Code
             and custom JSONL. No uploads or agent control.
           </p>
+          <button
+            class="cta"
+            id="resumeLocal"
+            hidden
+            data-zh="重新连接本机助手"
+          >
+            Reconnect local bridge
+          </button>
           <button class="cta" id="watch">
             <i data-icon="pulse"></i
             ><span data-zh="持续监看最多六个日志">Watch up to six files</span>
@@ -202,6 +220,22 @@
             >
           </button>
           <small id="support"></small>
+          <details class="bridge">
+            <summary data-zh="也可以从终端连接">Prefer a terminal?</summary>
+            <p
+              data-zh="下载项目后在目录中执行下方命令，打开输出的本机地址。仅监看选定的会话目录，浏览器收不到文件名或正文。"
+            >
+              From a downloaded checkout, run the command and open the loopback
+              address it prints. Only the selected log locations are monitored.
+              The browser receives no filenames or message text.
+            </p>
+            <pre>node tools/live.cjs --codex --claude</pre>
+            <small
+              data-zh="按需删去一个选项，或用 --file 指定日志。Ctrl+C 退出。"
+              >Omit either flag or choose one log with --file. Ctrl+C stops the
+              helper.</small
+            >
+          </details>
           <p
             data-zh="只监看所选文件夹和最多四层子目录中的 JSONL 文件。单个日志读取最后 2 MB。关闭页面或点击「演示」即可停止。"
           >
@@ -272,7 +306,7 @@
     </div>
     <script
       src="ui.js"
-      data-files="session.js office.js watch.js app.js"
+      data-files="session.js office.js watch.js vendor/gifenc.js gif.js app.js"
     ></script>
   </body>
 </html>

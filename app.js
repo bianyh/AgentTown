@@ -131,7 +131,7 @@ function draw() {
   targets = office.draw(crew, { tick, weather: $("weather").value, selected });
 }
 function controls() {
-  $("private").hidden = mode === "demo";
+  $("private").hidden = mode === "demo" || !!source?.local;
   $("mode").textContent =
     mode === "demo"
       ? t("Demo team", "演示团队")
@@ -141,7 +141,9 @@ function controls() {
           ? t("Disconnected", "连接中断")
           : paused
             ? t("Monitoring paused", "已暂停监看")
-            : t("Watching locally", "本机监看");
+            : source?.local
+              ? t("Local bridge", "本机助手")
+              : t("Watching locally", "本机监看");
   $("led").className = failed ? "stale" : source && !paused ? "live" : "";
   $("pause").innerHTML =
     icon(paused ? "play" : "pause", 15) +
@@ -233,14 +235,19 @@ function feed() {
         const text =
           reveal || mode === "demo"
             ? e.text
-            : t(
-                "Details hidden. Show details only if it is safe to display private log content.",
-                "详情已隐藏。请确认周围环境安全后再显示日志。",
-              );
+            : source?.local
+              ? t(
+                  "The local helper omits log text and names.",
+                  "本机助手不会发送日志正文或文件名。",
+                )
+              : t(
+                  "Details hidden. Show details only if it is safe to display private log content.",
+                  "详情已隐藏。请确认周围环境安全后再显示日志。",
+                );
         return `<details data-id="${id}" ${open.has(id) ? "open" : ""}><summary>
     <small>${clock(e.time)}</small><b style="color:${Office.colors[i]}" class="clamp">${esc(a.name)}</b>
     <span class="clamp">${esc(title)} ${e.duration ? "<small>" + e.duration + "ms</small>" : ""}</span>
-    <small>${esc(jobs[Session.state(e)])} ＋</small>
+    <small>${esc(jobs[e.state || Session.state(e)])} ＋</small>
     </summary><pre>${esc(text)}</pre></details>`;
       })
       .join("") ||
@@ -466,12 +473,65 @@ async function read(s, g) {
     msg.push(t("Some lines were skipped", "已跳过不完整记录"));
   say(msg.join(" · "));
 }
+// Local bridge data has already been reduced to enumerated activity and counts.
+const localMode =
+  location.hostname === "127.0.0.1" && params.get("live") === "1";
+async function readLocal(s, g) {
+  const response = await fetch("activity.json", {
+    headers: { "X-AgentTown": "1" },
+    cache: "no-store",
+    credentials: "omit",
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw Error("Local bridge unavailable");
+  const data = await response.json();
+  if (g !== generation || paused) return;
+  if (data.version !== 1 || !Array.isArray(data.residents))
+    throw Error("Unexpected response");
+  const old = crew[selected]?.key;
+  const previous = new Map(crew.map((a) => [a.key, a]));
+  crew = data.residents.slice(0, 6).map((r, i) => {
+    const prior = previous.get(r.id);
+    return {
+      name: prior?.alias || aliases[i],
+      alias: prior?.alias,
+      position: prior?.position,
+      key: r.id,
+      events: r.recent,
+      meta: { vendor: r.vendor },
+      state: r.state,
+      metrics: { tokens: r.tokens, errors: r.errors, calls: r.calls },
+    };
+  });
+  s.checked = Date.now();
+  failed = false;
+  selected = Math.max(
+    0,
+    crew.findIndex((a) => a.key === old),
+  );
+  const summary = [
+    t(
+      "127.0.0.1 · Activity only · No log text or filenames in the browser",
+      "127.0.0.1 · 仅动作与计数 · 浏览器不接收日志正文或文件名",
+    ),
+  ];
+  if (!crew.length)
+    summary.push(t("Waiting for JSONL logs", "等待 JSONL 日志"));
+  if (data.capped) summary.push(t("Scan limit reached", "已达扫描上限"));
+  if (data.skipped)
+    summary.push(t("Some sources unavailable", "部分来源不可用"));
+  if (data.residents.some((r) => r.partial))
+    summary.push(t("Last 2 MB per log", "每份日志的最后 2 MB"));
+  say(summary.join(" · "));
+  update();
+}
 async function poll() {
   if (!source || reading || paused) return;
   const g = generation;
   reading = true;
   try {
-    await read(source, g);
+    if (source.local) await readLocal(source, g);
+    else await read(source, g);
   } catch (e) {
     if (g === generation) {
       failed = true;
@@ -479,8 +539,12 @@ async function poll() {
       controls();
       say(
         t(
-          "File unavailable. Reconnect or resume after restoring access.",
-          "无法读取日志，请检查权限后继续或重新连接。",
+          source?.local
+            ? "Local helper unavailable. Restart it and open the printed address."
+            : "File unavailable. Reconnect or resume after restoring access.",
+          source?.local
+            ? "本机助手已断开，请重启并打开它显示的地址。"
+            : "无法读取日志，请检查权限后继续或重新连接。",
         ),
       );
     }
@@ -608,5 +672,53 @@ setInterval(() => {
     } else draw();
   }
 }, 1000 / 14);
-demo();
+$("resumeLocal").hidden = !localMode;
+$("resumeLocal").onclick = () => {
+  $("choose").close();
+  connect({ local: true });
+};
+if (localMode) connect({ local: true });
+else demo();
 document.fonts.ready.then(draw);
+
+// A deterministic six-second clip. Render only the office with fictional names.
+// Snapshot exports sample every stream across the synchronized replay.
+$("gif").onclick = async () => {
+  const replay = mode === "snapshot" && frames.length > 1;
+  const training = mode === "demo";
+  const team = crew.map((a, i) => ({
+    name: aliases[i],
+    state: a.state,
+    position: replay ? undefined : a.position?.slice(),
+    idx: a.idx,
+  }));
+  const frameMap = replay ? frames : null,
+    events = replay ? streams : null;
+  const weather = $("weather").value,
+    start = tick,
+    focus = selected,
+    step = stepNumber;
+  let painter;
+  await animatedGif({
+    width: Office.W,
+    height: Office.H,
+    frames: 60,
+    delay: 100,
+    filename: "agenttown-postcard.gif",
+    paint(canvas, i, progress) {
+      if (!painter) painter = Office.build(canvas);
+      if (replay) {
+        const counts = frameMap[Math.round(progress * (frameMap.length - 1))];
+        for (const [j, a] of team.entries()) {
+          let cursor = counts[j] - 1;
+          while (cursor >= 0 && events[j][cursor].type === "usage") cursor--;
+          a.state = Session.state(events[j][cursor]);
+        }
+      } else if (training && i > 0 && i % 10 === 0) {
+        const j = ((step + Math.floor(i / 10)) * 5 + 3) % team.length;
+        team[j].state = Session.state(demoEvent(j, ++team[j].idx, 0));
+      }
+      painter.draw(team, { tick: start + i, weather, selected: focus });
+    },
+  });
+};

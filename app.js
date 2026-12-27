@@ -1,253 +1,612 @@
-const $ = (id) => document.getElementById(id),
-  say = (s) => ($("notice").textContent = s),
-  esc = (s) =>
-    String(s ?? "").replace(/[&<>"']/g, (x) => "&#" + x.charCodeAt(0) + ";");
-
-function parseLog(raw) {
-  let events = [];
-  for (let line of raw.split("\n")) {
-    try {
-      let r = JSON.parse(line),
-        p = r.payload || r,
-        kind = p.type,
-        time = r.timestamp || r.time || "",
-        m = r.message || p;
-      function push(type, title, text) {
-        if (text != null)
-          events.push({
-            time,
-            type,
-            title,
-            text:
-              typeof text === "string" ? text : JSON.stringify(text, null, 2),
-          });
-      }
-      if (r.type === "response_item" || r.type === "event_msg") {
-        if (kind === "function_call" || kind === "custom_tool_call") {
-          let a = p.arguments ?? p.input;
-          try {
-            a = JSON.parse(a);
-          } catch {}
-          push("tool", p.name, a?.cmd ?? a);
-        }
-        if (
-          kind === "function_call_output" ||
-          kind === "custom_tool_call_output"
-        )
-          push("result", "Output", p.output);
-        if (kind === "user_message" || kind === "agent_message")
-          push(
-            kind === "user_message" ? "user" : "reply",
-            kind === "user_message" ? "Prompt" : "Assistant",
-            p.message,
-          );
-        if (kind === "token_count" && p.info?.total_token_usage)
-          push("usage", "Cumulative tokens", p.info.total_token_usage);
-        if (kind === "task_complete")
-          push("done", "Completed", p.last_agent_message || "Task complete");
-      } else if (["assistant", "user"].includes(r.type)) {
-        for (let c of Array.isArray(m.content)
-          ? m.content
-          : [{ type: "text", text: m.content }]) {
-          if (c.type === "text")
-            push(
-              r.type === "user" ? "user" : "reply",
-              r.type === "user" ? "Prompt" : "Assistant",
-              c.text,
-            );
-          if (c.type === "tool_use") push("tool", c.name, c.input);
-          if (c.type === "tool_result")
-            push("result", c.is_error ? "Error" : "Output", c.content);
-        }
-      } else if (r.title && r.text) push(r.type || "reply", r.title, r.text);
-    } catch {}
-  }
-  return events;
+const office = Office.build($("town"));
+const aliases = ["Moss", "Ember", "Kai", "Pip", "Luna", "Cleo"];
+const jobs = {
+  plan: t("Planning", "规划"),
+  code: t("Coding", "编码"),
+  test: t("Testing", "测试"),
+  read: t("Review", "查阅"),
+  reply: t("Reporting", "汇报"),
+  sync: t("Handoff", "协作"),
+  done: t("Done", "完成"),
+  error: t("Error", "出错"),
+  idle: t("Idle", "等待"),
+};
+const kinds = {
+  user: t("Prompt", "提问"),
+  tool: t("Tool call", "工具调用"),
+  result: t("Output", "结果"),
+  error: t("Error", "错误"),
+  usage: t("Usage", "用量"),
+  system: t("Started", "开始"),
+  reply: t("Assistant", "回复"),
+  done: t("Completed", "完成"),
+  checkpoint: t("Checkpoint", "检查点"),
+};
+const script = [
+  ["user", "Prompt", "Build a keyboard shortcut for the command bar."],
+  ["tool", "Read", "src/CommandBar.tsx"],
+  ["tool", "Edit", "Add a listener for Mod + K."],
+  ["tool", "Bash", "npm test -- shortcuts"],
+  ["error", "Error", "Expected command bar to close on Escape."],
+  ["tool", "Edit", "Close the bar when Escape is pressed."],
+  ["tool", "send_message", "Ask the UI team to review the focus order."],
+  ["tool", "Bash", "npm test -- shortcuts"],
+  ["result", "Output", "24 tests passed."],
+  ["reply", "Assistant", "Added the shortcut and restored focus on exit."],
+  ["done", "Completed", "Ready for review."],
+];
+let crew = [],
+  selected = 0,
+  tick = 0,
+  targets = [],
+  paused = reduceMotion,
+  mode = "demo",
+  filter = "focus",
+  reveal = false,
+  stepNumber = 0,
+  frameCounter = 0;
+let frames = [],
+  streams = [],
+  position = 0,
+  playing = false;
+let source = null,
+  cache = new Map(),
+  generation = 0,
+  reading = false,
+  failed = false,
+  nextScan = 0;
+const $scene = $("scene");
+function clock(ms) {
+  return ms ? new Date(ms).toTimeString().slice(0, 8) : "—";
 }
-
-const ctx = $("town").getContext("2d"),
-  colors = ["#85f5b4", "#feae77", "#9ed2ff", "#ff90b8", "#efd77b", "#bcb2ff"],
-  jobs = ["Thinking", "Coding", "Testing", "Review", "Done", "Error"],
-  actions = [
-    "Planning a new route",
-    "Editing src/layout.ts",
-    "Running npm test",
-    "Checking the diff",
-    "All checks passed",
-    "Build failed",
-  ];
-let team = ["Moss", "Ember", "Sky", "Pip", "Sunny", "Luna"].map((name, i) => ({
-    name,
-    state: i % 5,
-    text: actions[i % 5],
-  })),
-  frame = 0,
-  paused = false,
-  live = false,
+function demoEvent(i, index, time) {
+  const [type, title, text] = script[index % script.length];
+  return {
+    time,
+    type,
+    title,
+    text,
+    usage: {
+      input: 124 + i * 13,
+      cached: 40,
+      write: 0,
+      output: 58 + (index % 12),
+    },
+  };
+}
+function summarize(agent) {
+  agent.metrics = Session.stats(agent.events);
+  agent.latest = agent.events.findLast((e) => e.type !== "usage");
+  agent.state = Session.state(agent.latest);
+}
+function demo() {
+  generation++;
+  source = null;
+  cache.clear();
+  reading = false;
+  failed = false;
+  mode = "demo";
+  frames = [];
+  streams = [];
+  playing = false;
+  reveal = false;
+  stepNumber = 0;
   selected = 0;
-function rect(x, y, w, h, c) {
-  ctx.fillStyle = c;
-  ctx.fillRect(Math.round(x), Math.round(y), w, h);
+  filter = "focus";
+  paused = reduceMotion;
+  const now = Date.now();
+  crew = aliases.map((name, i) => {
+    const idx = [2, 7, 6, 0, 8, 10][i] + script.length;
+    const events = Array.from({ length: idx + 1 }, (_, k) =>
+      demoEvent(i, k, now - ((idx - k) * 6 + i) * 2200),
+    );
+    const a = {
+      name,
+      idx,
+      events,
+      meta: { vendor: i % 2 ? "Claude Code" : "Codex" },
+    };
+    summarize(a);
+    return a;
+  });
+  say(
+    t(
+      "Fictional team · Select a resident or drop JSONL files anywhere.",
+      "示例团队 · 点击角色或拖入 JSONL 文件。",
+    ),
+  );
+  update();
+}
+function advance() {
+  if (mode !== "demo") return;
+  const i = (stepNumber * 5 + 3) % crew.length,
+    a = crew[i];
+  a.events.push(demoEvent(i, ++a.idx, Date.now()));
+  if (a.events.length > 200) a.events.shift();
+  summarize(a);
+  stepNumber++;
+  update();
 }
 function draw() {
-  let r = rect;
-  r(0, 0, 360, 242, "#263445");
-  for (let i = 0; i < 360; i += 24)
-    for (let j = 56; j < 242; j += 12)
-      r(i - (j % 24 ? 12 : 0), j, 23, 11, "#384859");
-  for (let i = 0; i < 3; i++) {
-    let x = 19 + i * 120;
-    r(x, 6, 82, 41, "#121e32");
-    r(x + 3, 9, 76, 34, "#8074b1");
-    r(x + 3, 24, 76, 19, "#ec9384");
-    for (let j = 0; j < 10; j++) {
-      let h = 6 + ((j * 13 + i * 7) % 22);
-      r(x + 3 + j * 7, 43 - h, 7, h, "#424069");
-      for (let k = 3; k < h; k += 6) r(x + 5 + j * 7, 43 - k, 2, 2, "#ffe3a1");
-    }
-    r(x + 38, 7, 4, 38, "#1b293e");
-    r(x - 2, 45, 86, 4, "#687789");
-  }
-  for (let x of [7, 115, 237, 350]) {
-    r(x - 4, 51, 9, 10, "#cb795f");
-    r(x - 6, 43, 13, 9, "#51a47f");
-    r(x - 3, 36, 6, 14, "#89d595");
-  }
-  team.forEach(({ name, state: s }, i) => {
-    let x = 60 + (i % 3) * 120,
-      y = 80 + Math.floor(i / 3) * 90,
-      c = colors[i],
-      b = Math.floor(frame / 5 + i) % 2;
-    r(x - 40, y + 9, 80, 27, "#1e2b38");
-    r(x - 38, y + 5, 76, 20, "#95564c");
-    r(x - 38, y, 76, 19, "#e3a474");
-    r(x - 15, y - 14, 30, 22, "#142035");
-    r(x - 12, y - 11, 24, 15, "#294058");
-    for (let k = 0; k < 3; k++)
-      r(x - 10, y - 9 + k * 4, 5 + ((frame + k * 7) % 15), 2, c);
-    r(x + 21, y + 4, 7, 8, "#faf1cf");
-    r(x - 12, y + 11, 24, 5, "#47536b");
-    let a = x + (s === 0 ? Math.sin(frame / 10) * 31 : 0),
-      d = y + 26 + b - (s === 4 ? Math.abs(Math.sin(frame / 3)) * 8 : 0);
-    r(a - 7, y + 42, 5, 5, "#101e31");
-    r(a + 2, y + 42, 5, 5, "#101e31");
-    r(a - 10, d + 4, 20, 12, c);
-    r(a - 12, d - 11, 24, 17, "#182238");
-    r(a - 10, d - 14, 20, 6, c);
-    r(a - 9, d - 8, 18, 12, "#ffce9c");
-    for (let k of [-1, 1]) {
-      r(a + k * 5 - 1, d - 5, 2, 4, "#192738");
-      r(a + k * 12 - 2, d + (s === 4 ? -9 : b * 3), 4, 7, c);
-    }
-    ctx.textAlign = "center";
-    ctx.font = "bold 9px monospace";
-    ctx.fillStyle = c;
-    ctx.fillText(["...", "</>", ">_", "?", "★", "!"][s], a + 21, d - 8);
-    r(x - 29, y + 50, 58, 14, selected === i ? c : "#172333");
-    ctx.fillStyle = selected === i ? "#152131" : c;
-    ctx.fillText(name.slice(0, 10), x, y + 60);
-  });
+  targets = office.draw(crew, { tick, weather: $("weather").value, selected });
 }
-function panel() {
-  $("count").textContent = team.length + " agents";
-  $("team").innerHTML = team
+function controls() {
+  $("private").hidden = mode === "demo";
+  $("mode").textContent =
+    mode === "demo"
+      ? t("Demo team", "演示团队")
+      : mode === "snapshot"
+        ? t("Snapshot", "日志快照")
+        : failed
+          ? t("Disconnected", "连接中断")
+          : paused
+            ? t("Monitoring paused", "已暂停监看")
+            : t("Watching locally", "本机监看");
+  $("led").className = failed ? "stale" : source && !paused ? "live" : "";
+  $("pause").innerHTML =
+    icon(paused ? "play" : "pause", 15) +
+    (paused ? t("Resume", "继续") : t("Pause", "暂停"));
+  $("step").hidden = $("speed").hidden = mode === "watch";
+  $("replay").hidden = $("seek").hidden = mode !== "snapshot";
+  $("replay").querySelector("span").textContent = playing
+    ? t("Stop", "停止")
+    : t("Replay", "回放");
+  $("progress").style.flex = mode === "snapshot" ? "none" : "";
+  $("progress").textContent =
+    mode === "demo"
+      ? t("Simulation", "演示") +
+        " · " +
+        String(stepNumber + 1).padStart(3, "0")
+      : source
+        ? t("Last scan ", "上次扫描 ") + clock(source.checked)
+        : position + " / " + Math.max(0, frames.length - 1);
+  $("reset").hidden = mode === "demo";
+  $("private").setAttribute("aria-pressed", reveal);
+  $("private").querySelector("span").textContent = reveal
+    ? t("Hide details", "隐藏详情")
+    : t("Show details", "显示详情");
+  $("rename").disabled = !crew.length;
+}
+function update() {
+  controls();
+  draw();
+  const lastFocus = document.activeElement?.dataset.seat;
+  $("count").textContent = crew.length + " / 6";
+  $("team").innerHTML = aliases
+    .map((_, i) => {
+      const a = crew[i];
+      if (!a)
+        return `<button class="agent vacant" data-seat="${i}"><b>${icon("plus")}</b>${t("Connect logs", "连接日志")}</button>`;
+      const color = Office.colors[i];
+      return `<button class="agent" data-seat="${i}" aria-pressed="${i === selected}" style="--color:${color}">
+    <canvas width="42" height="42" class="portrait" aria-hidden="true"></canvas>
+    <span class="grow"><strong class="clamp">${esc(a.name)}</strong><small class="clamp">${esc(a.meta.vendor)} · ${compact(a.metrics.tokens)} tk</small></span>
+    <span class="job" style="${a.state === "error" ? "--color:#ff9482" : ""}">${jobs[a.state]}</span></button>`;
+    })
+    .join("");
+  document
+    .querySelectorAll(".portrait")
+    .forEach((c, i) =>
+      Office.build(c).person(21, 40, i, 6, false, crew[i].state),
+    );
+  if (lastFocus != null)
+    $("team").children[lastFocus]?.focus({ preventScroll: true });
+  const sum = (k) => crew.reduce((s, a) => s + a.metrics[k], 0);
+  $("summary").innerHTML = [
+    ["calls", t("Calls", "工具调用")],
+    ["tokens", t("Tokens", "令牌数")],
+    ["errors", t("Errors", "错误")],
+  ]
     .map(
-      (a, i) =>
-        `<button data-i="${i}" class="row ${i === selected ? "active" : ""}" style="width:100%;margin-top:9px"><span style="color:${colors[i]}">■</span>${esc(a.name.slice(0, 14))}<small style="margin-left:auto">${jobs[a.state]}</small></button>`,
+      ([k, title]) =>
+        `<div><strong title="${fmt(sum(k))}">${compact(sum(k))}</strong><small>${title}</small></div>`,
     )
     .join("");
-  $("latest").textContent = team[selected]?.text || "Waiting";
+  feed();
+}
+function feed() {
+  $("focus").textContent = crew[selected]?.name || "—";
+  for (let id of ["focus", "all", "errors"])
+    $(id).classList.toggle("active", filter === id);
+  const events = crew
+    .flatMap((a, i) =>
+      filter === "focus" && i !== selected
+        ? []
+        : a.events
+            .filter((e) => filter !== "errors" || e.type === "error")
+            .slice(-60)
+            .reverse()
+            .map((e) => ({ a, i, e })),
+    )
+    .sort((a, b) => b.e.time - a.e.time)
+    .slice(0, 60);
+  const open = new Set(
+    [...$("events").querySelectorAll("details[open]")].map(
+      (el) => el.dataset.id,
+    ),
+  );
+  $("events").innerHTML =
+    events
+      .map(({ a, i, e }) => {
+        const id = [i, e.line, e.time].join("-");
+        const title = reveal || mode === "demo" ? e.title : kinds[e.type];
+        const text =
+          reveal || mode === "demo"
+            ? e.text
+            : t(
+                "Details hidden. Show details only if it is safe to display private log content.",
+                "详情已隐藏。请确认周围环境安全后再显示日志。",
+              );
+        return `<details data-id="${id}" ${open.has(id) ? "open" : ""}><summary>
+    <small>${clock(e.time)}</small><b style="color:${Office.colors[i]}" class="clamp">${esc(a.name)}</b>
+    <span class="clamp">${esc(title)} ${e.duration ? "<small>" + e.duration + "ms</small>" : ""}</span>
+    <small>${esc(jobs[Session.state(e)])} ＋</small>
+    </summary><pre>${esc(text)}</pre></details>`;
+      })
+      .join("") ||
+    "<p>" + t("No matching activity.", "暂无匹配活动。") + "</p>";
+}
+function select(i) {
+  if (!crew[i]) return $("choose").showModal();
+  selected = i;
+  filter = "focus";
+  update();
 }
 $("team").onclick = (e) => {
-  let b = e.target.closest("button");
-  if (b) {
-    selected = +b.dataset.i;
-    panel();
-    draw();
+  const b = e.target.closest("[data-seat]");
+  if (b) select(+b.dataset.seat);
+};
+$("town").onclick = (e) => {
+  const rect = $("town").getBoundingClientRect();
+  const scale = Math.min(rect.width / Office.W, rect.height / Office.H);
+  const x = (e.clientX - rect.left - rect.width / 2) / scale + Office.W / 2,
+    y = (e.clientY - rect.top - rect.height / 2) / scale + Office.H / 2;
+  const hit = targets.find(
+    (a) => Math.abs(a.x - x) < 32 && Math.abs(a.y - 15 - y) < 32,
+  );
+  if (hit) select(hit.i);
+  else
+    Office.desks.forEach(([dx, dy], i) => {
+      if (Math.abs(dx - x) < 60 && Math.abs(dy - y) < 30) select(i);
+    });
+};
+for (let id of ["focus", "all", "errors"])
+  $(id).onclick = () => {
+    filter = id;
+    feed();
+  };
+$("private").onclick = () => {
+  if (
+    !reveal &&
+    mode !== "demo" &&
+    !confirm(
+      t(
+        "Show log excerpts and original filenames? These may contain private data.",
+        "显示日志片段与原文件名？其中可能包含隐私信息。",
+      ),
+    )
+  )
+    return;
+  reveal = !reveal;
+  for (const [i, a] of crew.entries())
+    a.name =
+      a.alias ??
+      (reveal && a.key
+        ? a.key
+            .split("/")
+            .at(-1)
+            .replace(/\.jsonl$/i, "")
+            .slice(0, 12)
+        : aliases[i]);
+  update();
+};
+$("rename").onclick = () => {
+  const a = crew[selected],
+    name = prompt(
+      t("Display name (up to 12 characters)", "角色名称（最多 12 个字符）"),
+      a.name,
+    );
+  if (name?.trim()) {
+    a.alias = name.trim().slice(0, 12);
+    a.name = a.alias;
+    update();
   }
 };
-$("pause").onclick = () => {
+function pause() {
   paused = !paused;
-  $("pause").textContent = paused ? "▶ Resume" : "Ⅱ Pause";
+  controls();
+  if (!paused && source) poll();
+}
+$("pause").onclick = pause;
+function seek(n) {
+  if (!frames.length) return;
+  position = clamp(n, 0, frames.length - 1);
+  if (position === frames.length - 1) playing = false;
+  $("seek").value = position;
+  crew.forEach((a, i) => {
+    a.events = streams[i].slice(0, frames[position][i]);
+    summarize(a);
+  });
+  update();
+}
+$("seek").oninput = (e) => {
+  playing = false;
+  seek(+e.target.value);
 };
-setInterval(() => {
-  if (paused) return;
-  frame++;
-  if (!live && frame % 32 === 0) {
-    let a = team[Math.floor(frame / 32) % 6];
-    a.state = (a.state + 1) % 6;
-    a.text = actions[a.state];
-    panel();
+$("replay").onclick = () => {
+  if (!frames.length) return;
+  playing = !playing;
+  paused = false;
+  frameCounter = 0;
+  if (playing && position === frames.length - 1) seek(0);
+  controls();
+};
+$("step").onclick = () => {
+  if (mode === "snapshot") {
+    playing = false;
+    seek(position + 1);
+  } else {
+    paused = true;
+    advance();
   }
-  draw();
-}, 100);
-async function load(files, watch = false) {
-  let next = [];
-  for (let f of files.slice(0, 6)) {
-    let e = parseLog(await f.slice(-2000000).text())
-      .filter((e) => e.type !== "usage")
-      .at(-1);
-    if (e)
-      next.push({
-        name: f.name.replace(/\.jsonl$/, ""),
-        text: e.title + " · " + e.text.slice(0, 500),
-        state:
-          e.title === "Error"
-            ? 5
-            : e.type === "done"
-              ? 4
-              : e.type === "tool"
-                ? /test|pytest/i.test(e.text)
-                  ? 2
-                  : 1
-                : e.type === "user"
-                  ? 0
-                  : 3,
-      });
+};
+$("weather").onchange = draw;
+$("reset").onclick = demo;
+$("full").onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await $scene.requestFullscreen();
+  } catch {
+    toast(t("Full screen is unavailable here.", "此处无法全屏显示。"));
   }
-  if (!next.length) {
-    say("No supported events found.");
+};
+$("photo").onclick = async () => {
+  await document.fonts.ready;
+  const mini = document.createElement("canvas");
+  mini.width = Office.W;
+  mini.height = Office.H;
+  Office.build(mini).draw(
+    crew.map((a, i) => ({
+      ...a,
+      position: a.position?.slice(),
+      name: aliases[i],
+    })),
+    { tick, weather: $("weather").value, selected },
+  );
+  const out = document.createElement("canvas");
+  out.width = 1728;
+  out.height = 1080;
+  const ctx = out.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(mini, 0, 0, 1728, 1080);
+  out.toBlob((b) => save(b, "agenttown-postcard.png"));
+  toast(
+    t(
+      "Postcard uses fictional names and no log text.",
+      "明信片仅显示虚构别名，不含日志。",
+    ),
+  );
+};
+async function getEntries(s, alive) {
+  if (s.directory) return LogSource.scan(s.directory, alive);
+  const entries = [];
+  for (const [i, h] of s.handles.entries()) {
+    const file = h.getFile ? await h.getFile() : h;
+    entries.push({ key: i + "/" + file.name, file });
+  }
+  return { entries, limited: false };
+}
+async function read(s, g) {
+  const valid = () => g === generation;
+  const { entries, limited } = await getEntries(s, valid);
+  if (!valid()) return;
+  const next = await LogSource.read(entries, cache, Session.parse);
+  if (!valid()) return;
+  if (s.once && ![...next.values()].some((a) => a.events.length)) {
+    toast(
+      t(
+        "No supported events found. Check the quick guide.",
+        "没有可识别的事件，请查看帮助。",
+      ),
+    );
+    demo();
     return;
   }
-  live = true;
-  team = next;
-  if (selected >= team.length) selected = 0;
-  $("mode").textContent = watch ? "● Watching" : "● Snapshot";
-  panel();
-  draw();
-  say("Showing up to six local logs.");
-}
-let timer;
-$("files").onchange = (e) => {
-  clearInterval(timer);
-  load([...e.target.files]).catch((e) => say(e.message));
-};
-$("watch").onclick = async () => {
-  try {
-    if (!window.showOpenFilePicker)
-      return say(
-        "Watch requires Chromium on localhost. Use Import for a snapshot.",
-      );
-    let handles = await showOpenFilePicker({ multiple: true });
-    clearInterval(timer);
-    async function tick() {
-      try {
-        await load(
-          await Promise.all(handles.slice(0, 6).map((h) => h.getFile())),
-          true,
-        );
-      } catch (e) {
-        say(e.message);
-      }
+  const old = crew[selected]?.key;
+  const changed =
+    cache.size !== next.size || [...next].some(([k, a]) => cache.get(k) !== a);
+  s.checked = Date.now();
+  failed = false;
+  if (changed || !next.size) {
+    crew = [...next.values()];
+    for (const [i, a] of crew.entries()) {
+      a.alias = cache.get(a.key)?.alias;
+      a.name =
+        a.alias ??
+        (reveal
+          ? a.key
+              .split("/")
+              .at(-1)
+              .replace(/\.jsonl$/i, "")
+              .slice(0, 12)
+          : aliases[i]);
+      summarize(a);
     }
-    await tick();
-    timer = setInterval(() => {
-      if (!paused) tick();
-    }, 2000);
+    if (s.once) {
+      streams = crew.map((a) => a.events.slice(-5000));
+      frames = LogSource.timeline(streams);
+      position = frames.length - 1;
+      $("seek").max = position;
+      $("seek").value = position;
+      crew.forEach((a, i) => {
+        a.events = streams[i];
+        summarize(a);
+      });
+    }
+    selected = Math.max(
+      0,
+      crew.findIndex((a) => a.key === old),
+    );
+    cache = next;
+    update();
+  } else controls();
+  const msg = [t("Local · last 2 MB per log", "本地 · 每个日志最后 2 MB")];
+  if (s.once)
+    msg.push(
+      t(
+        "Replay uses up to 5,000 recent events per log",
+        "每份日志最多回放最近 5,000 条事件",
+      ),
+    );
+  if (crew.some((a) => a.tail)) msg.push(t("Partial history", "部分历史"));
+  if (limited) msg.push(t("Scan limit reached", "已达扫描上限"));
+  if (!crew.length || crew.some((a) => !a.events.length))
+    msg.push(t("Waiting for recognizable events", "等待可识别的事件"));
+  if (crew.some((a) => a.meta.invalid))
+    msg.push(t("Some lines were skipped", "已跳过不完整记录"));
+  say(msg.join(" · "));
+}
+async function poll() {
+  if (!source || reading || paused) return;
+  const g = generation;
+  reading = true;
+  try {
+    await read(source, g);
   } catch (e) {
-    say(e.message);
+    if (g === generation) {
+      failed = true;
+      paused = true;
+      controls();
+      say(
+        t(
+          "File unavailable. Reconnect or resume after restoring access.",
+          "无法读取日志，请检查权限后继续或重新连接。",
+        ),
+      );
+    }
+  } finally {
+    if (g === generation) reading = false;
+  }
+}
+async function connect(s) {
+  generation++;
+  reading = false;
+  selected = 0;
+  crew = [];
+  filter = "focus";
+  paused = false;
+  cache.clear();
+  failed = false;
+  reveal = false;
+  mode = s.once ? "snapshot" : "watch";
+  frames = [];
+  streams = [];
+  position = 0;
+  playing = false;
+  source = s.once ? null : s;
+  update();
+  if (s.once) {
+    try {
+      await read(s, generation);
+    } catch {
+      demo();
+      toast(t("Could not read this file.", "无法读取文件。"));
+    }
+  } else await poll();
+}
+function snapshot(files) {
+  if (files.length > 6)
+    toast(t("Opening the first six logs.", "仅打开前六个日志。"));
+  if (files.length) connect({ once: true, handles: files.slice(0, 6) });
+}
+$("connect").onclick = () => $("choose").showModal();
+$("watch").disabled = !window.showOpenFilePicker;
+$("folder").disabled = !window.showDirectoryPicker;
+$("support").textContent = window.showOpenFilePicker
+  ? t(
+      "Watch checks every two seconds. Folder scans run every eight seconds.",
+      "单文件每 2 秒检查一次，文件夹每 8 秒扫描一次。",
+    )
+  : t(
+      "For live watching use a Chromium desktop browser on HTTPS or localhost. Snapshot import works here.",
+      "实时监看需在桌面版 Chromium 中使用 HTTPS 或 localhost。当前可导入快照。",
+    );
+$("watch").onclick = $("folder").onclick = async (e) => {
+  try {
+    const s =
+      e.currentTarget.id === "watch"
+        ? {
+            handles: (await showOpenFilePicker({ multiple: true })).slice(0, 6),
+          }
+        : { directory: await showDirectoryPicker() };
+    $("choose").close();
+    await connect(s);
+  } catch (err) {
+    if (err.name !== "AbortError")
+      $("support").textContent = t(
+        "Permission denied. Use a snapshot or choose another folder.",
+        "无法获取权限，请导入快照或选择其他目录。",
+      );
   }
 };
-panel();
-draw();
-say("Demo team · Select an agent for details.");
+$("snapshot").onclick = $("files-btn").onclick = () => {
+  $("choose").close();
+  $("files").click();
+};
+$("files").onchange = (e) => {
+  snapshot([...e.target.files]);
+  e.target.value = "";
+};
+fileDrop(t("Drop session logs", "放下会话日志"), snapshot);
+document.addEventListener("keydown", (e) => {
+  if (typing(e) || e.target.tagName === "BUTTON") return;
+  if (/^[1-6]$/.test(e.key)) select(+e.key - 1);
+  if (e.code === "Space") {
+    e.preventDefault();
+    pause();
+  }
+  if (e.key === "ArrowRight" && mode !== "watch") $("step").click();
+});
+guide(
+  [
+    t("Bring a real team", "连接真实团队"),
+    t(
+      "Drop up to six Codex rollout or Claude Code JSONL files. Connect agents follows changes until you choose Demo.",
+      "拖入最多六个 Codex 或 Claude Code JSONL 文件。「实时连接」持续监看，返回演示即可停止。",
+    ),
+  ],
+  [
+    t("Read the floor", "如何解读"),
+    t(
+      "The latest event sets the pose. A meeting means a delegation tool was called. Positions and gestures are illustrative. Counts cover the loaded slice.",
+      "最近事件决定角色动作。讨论表示发现了委派工具调用。位置和动作仅为示意，统计仅覆盖已加载的片段。",
+    ),
+  ],
+  [
+    t("Shortcuts & privacy", "快捷键与隐私"),
+    t(
+      "1–6 select a desk. Space pauses, → steps the demo. The camera exports a nameless PNG with fictional aliases. Actual logs never leave this page.",
+      "1–6 选择角色，空格暂停，方向右键单步演示。相机导出使用虚构别名的 PNG，日志不会离开本页。",
+    ),
+  ],
+);
+setInterval(() => {
+  if (source && !paused && Date.now() >= nextScan) {
+    nextScan = Date.now() + (source.directory ? 7900 : 1900);
+    poll();
+  }
+}, 500);
+setInterval(() => {
+  if (!paused && !document.hidden) {
+    tick++;
+    if (mode === "demo" && (frameCounter += +$("speed").value) >= 32) {
+      frameCounter = 0;
+      advance();
+    } else if (playing && (frameCounter += +$("speed").value) >= 14) {
+      frameCounter = 0;
+      seek(position + 1);
+    } else draw();
+  }
+}, 1000 / 14);
+demo();
+document.fonts.ready.then(draw);

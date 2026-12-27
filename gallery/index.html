@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data:;connect-src 'none';object-src 'none';base-uri 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Open Studio · Six browser tools by bianyh</title>
+    <meta
+      name="description"
+      content="Explore a pixel office, a session replay studio, a Git film editor, a poster maker, an import graph and a private journal. Six open source tools by bianyh."
+    />
+    <meta
+      property="og:image"
+      content="https://bianyh.github.io/AgentTown/gallery/studio.png"
+    />
+    <meta
+      property="og:title"
+      content="Open Studio · Six browser tools by bianyh"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="studio.svg" />
+    <link rel="stylesheet" href="../base.css" />
+    <link rel="stylesheet" href="gallery.css" />
+  </head>
+  <body class="light">
+    <header class="wrap row">
+      <a href="./" class="brand"
+        ><img width="35" height="35" src="studio.svg" alt="" />Open Studio</a
+      >
+      <div class="grow"></div>
+      <a href="#tools" data-zh="作品">Projects</a>
+      <button id="locale" class="bare">中文</button>
+      <a
+        class="source"
+        href="https://github.com/bianyh"
+        target="_blank"
+        rel="noreferrer"
+        >GitHub ↗</a
+      >
+    </header>
+    <main class="wrap">
+      <section class="intro">
+        <div>
+          <span class="eyebrow"
+            >bianyh /
+            <span data-zh="开源工具集">Open source collection</span></span
+          >
+          <h1>
+            <span data-zh="玩转代码，">Your code,</span><br /><span
+              class="em"
+              data-zh="六种方式。"
+              >six ways.</span
+            >
+          </h1>
+          <p
+            data-zh="把 Git 变成电影，走进编程助手的像素办公室，或从一次失败的测试开始复盘。六个工具，打开浏览器就能用。"
+          >
+            Turn Git history into a movie, step inside a pixel office or rewind
+            a failed test. Six tools you can run in your browser.
+          </p>
+          <a href="#tools" class="button cta"
+            ><span data-zh="浏览全部">Explore all six</span> ↓</a
+          >
+        </div>
+        <div class="feature">
+          <div class="stage">
+            <div class="window">
+              <i></i><i></i><i></i><span class="mono" id="address"></span>
+            </div>
+            <a id="front" target="_blank" rel="noreferrer"
+              ><img id="demo" alt="" /><canvas
+                id="preview"
+                width="1024"
+                height="512"
+                hidden
+              ></canvas
+            ></a>
+          </div>
+          <div class="row pager">
+            <button id="prev" aria-label="Previous project">←</button>
+            <div class="grow">
+              <small id="number"></small
+              ><a id="featured" target="_blank" rel="noreferrer"></a>
+            </div>
+            <button id="next" aria-label="Next project">→</button>
+          </div>
+        </div>
+      </section>
+      <section id="tools">
+        <div class="row directory">
+          <h2 class="grow" data-zh="项目馆">The collection</h2>
+          <div class="segment" id="groups">
+            <button data-g="all" class="active" data-zh="全部">All</button
+            ><button data-g="agents" data-zh="助手">Agents</button
+            ><button data-g="git" data-zh="故事">Git stories</button
+            ><button data-g="work" data-zh="工作区">Workspace</button>
+          </div>
+        </div>
+        <div id="cards"></div>
+      </section>
+    </main>
+    <footer class="wrap row">
+      <span class="grow" data-zh="六个独立项目 · MIT 许可证 · 无需注册"
+        >Six independent projects · MIT · No signup</span
+      ><a href="#" data-zh="回到顶部 ↑">Back to top ↑</a>
+    </footer>
+    <script src="../office.js"></script>
+    <script src="gallery.js"></script>
+  </body>
+</html>

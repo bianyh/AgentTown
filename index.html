@@ -1,72 +1,256 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
-  /><meta
-    name="description"
-    content="Watch coding agents work in a tiny pixel office."
-  /><title>AgentTown</title
-  ><link rel="stylesheet" href="style.css" />
-  <main>
-    <header>
-      <svg
-        width="32"
-        height="32"
-        viewBox="0 0 32 32"
-        stroke="currentColor"
-        fill="none"
-        stroke-width="2.6"
-      >
-        <path d="M3 26V10H9V4H23V10H29V26ZM10 14V20M22 14V20M13 23H19" /></svg
-      ><strong>AgentTown</strong><small> / &nbsp; Real-time office</small
-      ><span class="grow"></span
-      ><a
-        class="mono"
-        href="https://github.com/bianyh/AgentTown"
-        target="_blank"
-        rel="noreferrer"
-        >GitHub ↗</a
-      >
-    </header>
-    <div class="tools">
-      <div class="grow">
-        <div class="tag" id="mode">● Simulation</div>
-        <h1>Studio floor</h1>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self' blob:"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>AgentTown · A pixel office for real coding sessions</title>
+    <meta
+      name="description"
+      content="Turn Codex and Claude Code logs into a living pixel office. Watch tool calls, tests and handoffs without sending your logs anywhere."
+    />
+    <meta name="theme-color" content="#101819" />
+    <meta
+      property="og:title"
+      content="AgentTown · A pixel office for real coding sessions"
+    />
+    <meta
+      property="og:description"
+      content="Turn Codex and Claude Code logs into a living pixel office. Watch tool calls, tests and handoffs without sending your logs anywhere."
+    />
+    <meta
+      property="og:image"
+      content="https://bianyh.github.io/AgentTown/assets/cover.png"
+    />
+    <meta property="og:url" content="https://bianyh.github.io/AgentTown/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="assets/icon.svg" />
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body style="--accent: #8bf5bf; --bg: #101819" class="dark">
+    <a href="#main" class="skip" data-zh="跳到内容">Skip to content</a>
+    <header class="site wrap">
+      <div class="brand">
+        <img src="assets/icon.svg" width="33" height="33" alt="" />AgentTown
       </div>
-      <button id="watch">Watch logs</button
-      ><label class="button"
-        >Import JSONL<input
+      <nav>
+        <a
+          href="https://bianyh.github.io/AgentTown/gallery/"
+          class="gallery"
+          target="_blank"
+          rel="noreferrer"
+          ><i data-icon="grid"></i><span data-zh="项目馆">Gallery</span></a
+        >
+        <button id="help" class="bare" aria-label="Help" title="Help · ?">
+          <i data-icon="help"></i>
+        </button>
+        <button class="bare" id="lang" aria-label="Change language">
+          中文
+        </button>
+        <a
+          class="source"
+          href="https://github.com/bianyh/AgentTown"
+          target="_blank"
+          rel="noreferrer"
+          aria-label="GitHub repository"
+          ><i data-icon="git"></i><span>GitHub</span><i data-icon="out"></i
+        ></a>
+      </nav>
+    </header>
+    <main class="wrap" id="main">
+      <div class="tools heading">
+        <div class="grow">
+          <div class="eyebrow" data-zh="编程助手 · 实时工作区">
+            Coding agents / Live workspace
+          </div>
+          <h1 data-zh="像素工作室">Studio floor</h1>
+        </div>
+        <button id="files-btn">
+          <i data-icon="upload"></i><span data-zh="导入日志">Import logs</span>
+        </button>
+        <button class="cta" id="connect">
+          <i data-icon="pulse"></i
+          ><span data-zh="实时连接">Connect agents</span>
+        </button>
+        <input
           hidden
           id="files"
           type="file"
+          accept=".jsonl,.ndjson,.log,.json,.txt"
           multiple
-          accept=".jsonl,.log" /></label
-      ><button class="cta" id="pause">Ⅱ Pause</button>
-    </div>
-    <div class="grid">
-      <div class="box">
-        <canvas
-          width="360"
-          height="242"
-          id="town"
-          style="image-rendering: pixelated"
-        ></canvas>
+        />
       </div>
-      <aside class="box pad">
+      <div class="split stage">
+        <section class="box" id="scene">
+          <div class="row toolbar">
+            <div class="row grow">
+              <span id="led"></span><strong id="mode"></strong>
+            </div>
+            <select id="weather" aria-label="Scene">
+              <option value="sunset" data-zh="日落">Sunset</option>
+              <option value="moon" data-zh="月夜">Moonlight</option>
+              <option value="day" data-zh="晴空">Daylight</option>
+              <option value="rain" data-zh="雨季">Rainy city</option>
+            </select>
+            <button
+              class="bare"
+              id="photo"
+              title="Save anonymous postcard"
+              aria-label="Save anonymous postcard"
+            >
+              <i data-icon="camera"></i>
+            </button>
+            <button
+              class="bare"
+              id="full"
+              title="Full screen"
+              aria-label="Full screen"
+            >
+              <i data-icon="expand"></i>
+            </button>
+          </div>
+          <canvas
+            id="town"
+            width="576"
+            height="360"
+            aria-label="Pixel office. Use the roster to select an agent."
+          ></canvas>
+          <div class="row controls">
+            <button class="mini" id="pause"></button>
+            <button class="mini" id="step" aria-label="Next event">
+              <i data-icon="next"></i>
+            </button>
+            <button hidden class="mini" id="replay">
+              <i data-icon="reset"></i><span data-zh="回放">Replay</span>
+            </button>
+            <input
+              hidden
+              type="range"
+              class="grow"
+              min="0"
+              id="seek"
+              aria-label="Replay position"
+            />
+            <span class="mono grow" id="progress"></span>
+            <select id="speed" aria-label="Simulation speed">
+              <option value="1">1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+            <button id="reset" class="mini">
+              <i data-icon="reset"></i><span data-zh="演示">Demo</span>
+            </button>
+          </div>
+        </section>
+        <aside class="box" id="roster">
+          <div class="row subhead">
+            <h2 class="grow" data-zh="团队成员">Residents</h2>
+            <small id="count"></small>
+          </div>
+          <div id="team"></div>
+          <div id="summary"></div>
+        </aside>
+      </div>
+      <section class="box feed">
         <div class="row">
-          <h2 class="grow">Team activity</h2>
-          <small id="count"></small>
+          <h2 class="grow" data-zh="活动流">Activity log</h2>
+          <div class="segment">
+            <button id="focus" class="active"></button
+            ><button id="all" data-zh="所有成员">Everyone</button
+            ><button id="errors" data-zh="错误">Errors</button>
+          </div>
+          <button class="mini" id="private">
+            <i data-icon="eye"></i><span data-zh="显示详情">Show details</span>
+          </button>
+          <button class="mini" id="rename">
+            <i data-icon="edit"></i><span data-zh="改名">Rename</span>
+          </button>
         </div>
-        <div id="team"></div>
-        <div class="tag" style="margin-top: 18px">Latest event</div>
-        <pre class="scroll" id="latest" style="max-height: 110px"></pre>
-      </aside>
-    </div>
-    <footer>
-      <span role="status" id="notice"></span
-      ><span>Local processing · v0.1.0</span>
+        <div id="events" class="scroll"></div>
+      </section>
+      <dialog id="choose">
+        <div class="row">
+          <h2 class="grow" data-zh="连接本地日志">Connect local logs</h2>
+          <button class="bare" data-close aria-label="Close">
+            <i data-icon="x"></i>
+          </button>
+        </div>
+        <div class="stack">
+          <p
+            data-zh="只选择你想展示的文件。支持 Codex、Claude Code 和自定义 JSONL，不会上传日志，也不会操作编程助手。"
+          >
+            Pick only the sessions you want to see. Supports Codex, Claude Code
+            and custom JSONL. No uploads or agent control.
+          </p>
+          <button class="cta" id="watch">
+            <i data-icon="pulse"></i
+            ><span data-zh="持续监看最多六个日志">Watch up to six files</span>
+          </button>
+          <button id="folder">
+            <i data-icon="folder"></i
+            ><span data-zh="监看文件夹中最新的会话"
+              >Follow newest sessions in a folder</span
+            >
+          </button>
+          <small id="support"></small>
+          <p
+            data-zh="只监看所选文件夹和最多四层子目录中的 JSONL 文件。单个日志读取最后 2 MB。关闭页面或点击「演示」即可停止。"
+          >
+            Folder mode reads JSONL files up to four levels deep. Only the last
+            2 MB of each log is loaded. Close the tab or click Demo to
+            disconnect.
+          </p>
+          <button id="snapshot">
+            <i data-icon="upload"></i
+            ><span data-zh="导入一次性快照">Import a snapshot instead</span>
+          </button>
+        </div>
+      </dialog>
+    </main>
+
+    <footer class="wrap row">
+      <span class="grow" id="notice" role="status"></span
+      ><a
+        target="_blank"
+        rel="noreferrer"
+        href="https://github.com/bianyh/AgentTown#readme"
+        data-zh="使用指南"
+        >Guide</a
+      ><a
+        href="https://github.com/bianyh/AgentTown/issues"
+        target="_blank"
+        rel="noreferrer"
+        data-zh="反馈"
+        >Feedback</a
+      ><span>v1.0</span>
     </footer>
-  </main>
-  <script src="app.js"></script>
+    <div id="toast" role="status" hidden></div>
+    <dialog id="guide">
+      <div class="row">
+        <h2 class="grow" data-zh="快速上手">Quick guide</h2>
+        <button class="bare" data-close aria-label="Close">
+          <i data-icon="x"></i>
+        </button>
+      </div>
+      <div id="guide-content"></div>
+      <a
+        class="more"
+        href="https://github.com/bianyh/AgentTown#readme"
+        target="_blank"
+        rel="noreferrer"
+        data-zh="完整文档 ↗"
+        >Full documentation ↗</a
+      >
+    </dialog>
+    <script src="ui.js"></script>
+    <script src="session.js"></script>
+    <script src="office.js"></script>
+    <script src="watch.js"></script>
+    <script src="app.js"></script>
+  </body>
 </html>

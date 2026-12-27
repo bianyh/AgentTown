@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><meta
+    name="description"
+    content="Watch coding agents work in a tiny pixel office."
+  /><title>AgentTown</title
+  ><link rel="stylesheet" href="style.css" />
+  <main>
+    <header>
+      <svg
+        width="32"
+        height="32"
+        viewBox="0 0 32 32"
+        stroke="currentColor"
+        fill="none"
+        stroke-width="2.6"
+      >
+        <path d="M3 26V10H9V4H23V10H29V26ZM10 14V20M22 14V20M13 23H19" /></svg
+      ><strong>AgentTown</strong><small> / &nbsp; Real-time office</small
+      ><span class="grow"></span
+      ><a
+        class="mono"
+        href="https://github.com/bianyh/AgentTown"
+        target="_blank"
+        rel="noreferrer"
+        >GitHub ↗</a
+      >
+    </header>
+    <div class="tools">
+      <div class="grow">
+        <div class="tag" id="mode">● Simulation</div>
+        <h1>Studio floor</h1>
+      </div>
+      <button id="watch">Watch logs</button
+      ><label class="button"
+        >Import JSONL<input
+          hidden
+          id="files"
+          type="file"
+          multiple
+          accept=".jsonl,.log" /></label
+      ><button class="cta" id="pause">Ⅱ Pause</button>
+    </div>
+    <div class="grid">
+      <div class="box">
+        <canvas
+          width="360"
+          height="242"
+          id="town"
+          style="image-rendering: pixelated"
+        ></canvas>
+      </div>
+      <aside class="box pad">
+        <div class="row">
+          <h2 class="grow">Team activity</h2>
+          <small id="count"></small>
+        </div>
+        <div id="team"></div>
+        <div class="tag" style="margin-top: 18px">Latest event</div>
+        <pre class="scroll" id="latest" style="max-height: 110px"></pre>
+      </aside>
+    </div>
+    <footer>
+      <span role="status" id="notice"></span
+      ><span>Local processing · v0.1.0</span>
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</html>

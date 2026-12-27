@@ -259,26 +259,7 @@ const types = {
 };
 async function server(config) {
   const allowed = new Map();
-  for (const filename of [
-    "index.html",
-    "base.css",
-    "style.css",
-    "ui.js",
-    "gif.js",
-    "vendor/gifenc.js",
-    "office.js",
-    "watch.js",
-    "shift.js",
-    "lanes.js",
-    "companion.js",
-    "app.js",
-    "session.js",
-    "assets/icon.svg",
-    "assets/cover.png",
-    "assets/jetbrains-mono-latin-wght-normal.woff2",
-    "assets/space-grotesk-latin-wght-normal.woff2",
-    "assets/silkscreen-latin-400-normal.woff2",
-  ]) {
+  for (const filename of require("./serve.cjs").publish) {
     allowed.set("/" + filename, filename);
   }
   allowed.set("/", "index.html");

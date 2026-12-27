@@ -73,10 +73,10 @@ node tools/live.cjs --codex --claude
 
 ## 本地运行
 
-示例无需构建、注册或提供 API Key。下载上方 ZIP，解压后在项目目录中用单独端口启动本地服务。
+解压 ZIP 后在项目目录中运行内置启动器，需要 Node.js 22 或更新版本。它只在本机回环地址提供应用文件，无需安装 npm 依赖。 也可以运行 `node tools/portable.cjs` 生成独立的 `AgentTown.html`，双击即可使用。内置演示和本地导入支持离线运行。
 
 ```sh
-python3 -m http.server 8080 --bind 127.0.0.1
+node tools/serve.cjs
 ```
 
 访问 [127.0.0.1:8080](http://127.0.0.1:8080/?lang=zh). 按 **?** 查看帮助，顶部可以切换中英文。

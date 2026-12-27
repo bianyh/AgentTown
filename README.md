@@ -64,6 +64,7 @@ Use Node.js 22+ for the tests. The browser checks use Playwright Core with a loc
 node --test tests/*.test.cjs
 npm install --no-save --package-lock=false playwright-core
 CHROME=/path/to/chromium node tests/browser.cjs
+CHROME=/path/to/chromium node tests/gallery.cjs
 ```
 
 When reporting a bug, include a minimal example with fictional data, browser version and expected behavior. Please keep private files out of issues and pull requests.

@@ -21,6 +21,14 @@
       property="og:title"
       content="Open Studio · Six browser tools by bianyh"
     />
+    <meta
+      property="og:url"
+      content="https://bianyh.github.io/AgentTown/gallery/"
+    />
+    <meta
+      property="og:description"
+      content="Six open source tools for coding agents, Git stories and your workspace."
+    />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="studio.svg" />
     <link rel="stylesheet" href="../base.css" />
@@ -70,6 +78,10 @@
           <div class="stage">
             <div class="window">
               <i></i><i></i><i></i><span class="mono" id="address"></span>
+              <button class="preview-action" id="motion">Pause</button>
+              <button class="preview-action" id="share" data-zh="复制链接">
+                Copy link
+              </button>
             </div>
             <a id="front" target="_blank" rel="noreferrer"
               ><img id="demo" alt="" /><canvas
@@ -82,7 +94,7 @@
           </div>
           <div class="row pager">
             <button id="prev" aria-label="Previous project">←</button>
-            <div class="grow">
+            <div class="grow" aria-live="polite">
               <small id="number"></small
               ><a id="featured" target="_blank" rel="noreferrer"></a>
             </div>
@@ -101,6 +113,28 @@
           </div>
         </div>
         <div id="cards"></div>
+        <noscript
+          ><ul>
+            <li><a href="https://bianyh.github.io/AgentTown/">AgentTown</a></li>
+            <li>
+              <a href="https://bianyh.github.io/DevTimeMachine/"
+                >DevTimeMachine</a
+              >
+            </li>
+            <li>
+              <a href="https://bianyh.github.io/RepoCinema/">RepoCinema</a>
+            </li>
+            <li>
+              <a href="https://bianyh.github.io/GitHub-Wrapped/"
+                >GitHub-Wrapped</a
+              >
+            </li>
+            <li><a href="https://bianyh.github.io/RepoLens/">RepoLens</a></li>
+            <li>
+              <a href="https://bianyh.github.io/OpenReplayMe/">OpenReplayMe</a>
+            </li>
+          </ul></noscript
+        >
       </section>
     </main>
     <footer class="wrap row">

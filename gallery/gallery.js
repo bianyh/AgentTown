@@ -31,8 +31,8 @@ const items = [
     "GitHub-Wrapped",
     "git",
     t(
-      "Turn the languages, stars and forks of your public projects into a poster worth sharing.",
-      "把公开项目的语言、Star 和 Fork 数据做成一张可以分享的开发者海报。",
+      "Make a six-card yearbook, compare two language profiles and export posters at full resolution.",
+      "生成六张开发者年鉴卡片，对比两人的编程语言偏好，导出高清海报。",
     ),
   ],
   [
@@ -47,20 +47,25 @@ const items = [
     "RepoLens",
     "work",
     t(
-      "Follow imports from one file to the next and see how the parts of a codebase fit together.",
-      "沿着文件之间的引用逐层查看，理解项目中不同模块如何协作。",
+      "Map a codebase in 3D. Find a cycle or trace the impact of a change down to the exact import line.",
+      "用 3D 地图查看项目，追踪改动的影响范围，从循环依赖定位到导入语句。",
     ),
   ],
   [
     "OpenReplayMe",
     "work",
     t(
-      "Keep notes and documents in a searchable journal that lives in your browser.",
-      "用浏览器里的私人手记收集、检索笔记与文档。",
+      "Read text from a screenshot and find it later in an encrypted journal. Search happens on your device.",
+      "从截图提取文字，在加密日记里找回原文。识别与搜索都在本机完成。",
     ),
   ],
 ];
-const deployed = new Set(["AgentTown", "DevTimeMachine"]);
+const published = "https://bianyh.github.io/";
+const previewPath =
+  location.protocol === "file:" ||
+  !location.pathname.includes("/AgentTown/gallery/")
+    ? published
+    : "../../";
 const category = {
   agents: t("Coding agents", "编程助手"),
   git: t("Git stories", "代码故事"),
@@ -68,9 +73,10 @@ const category = {
 };
 const repo = (i) => "https://github.com/bianyh/" + items[i][0];
 const app = (i) =>
-  deployed.has(items[i][0])
-    ? "../../" + items[i][0] + "/" + t("", "?lang=zh")
-    : repo(i);
+  previewPath +
+  items[i][0] +
+  "/" +
+  t(lang === "en" ? "?lang=en" : "", "?lang=zh");
 const title = (i) => items[i][0].replace("-", " ");
 function art(canvas, i, phase = 0) {
   const c = canvas.getContext("2d");
@@ -238,10 +244,47 @@ function art(canvas, i, phase = 0) {
   }
   c.restore();
 }
-let current = 0;
-function select(i) {
+let current = 0,
+  paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const shareLabel = $("share").textContent;
+let shareTimer;
+function initial() {
+  const id = location.hash.slice(1);
+  return Math.max(
+    0,
+    items.findIndex((row) => row[0] === id),
+  );
+}
+$("motion").onclick = () => {
+  paused = !paused;
+  select(current);
+};
+$("share").onclick = async () => {
+  const url =
+    published +
+    "AgentTown/gallery/" +
+    t("?lang=en", "?lang=zh") +
+    "#" +
+    items[current][0];
+  try {
+    await navigator.clipboard.writeText(url);
+    $("share").textContent = t("Copied", "已复制");
+    clearTimeout(shareTimer);
+    shareTimer = setTimeout(() => ($("share").textContent = shareLabel), 1800);
+  } catch {
+    prompt(t("Copy preview link", "复制预览链接"), url);
+  }
+};
+window.addEventListener("hashchange", () => {
+  if (items.some((row) => row[0] === location.hash.slice(1))) select(initial());
+});
+function select(i, remember = true) {
   current = (i + items.length) % items.length;
   const [id] = items[current];
+  if (remember) history.replaceState(null, "", "#" + id);
+  $("motion").textContent = paused ? t("Play", "播放") : t("Pause", "暂停");
+  $("front").setAttribute("aria-label", t("Open ", "打开 ") + title(current));
+  $("share").textContent = shareLabel;
   $("number").textContent = "0" + (current + 1) + " / 06";
   $("front").href = $("featured").href = app(current);
   $("featured").textContent = title(current) + " ↗";
@@ -249,28 +292,28 @@ function select(i) {
   $("demo").hidden = true;
   $("preview").hidden = false;
   art($("preview"), current);
-  if (
-    deployed.has(id) &&
-    !matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
+  $("demo").onload = null;
+  $("demo").removeAttribute("src");
+  $("motion").hidden = previewPath === published;
+  if (!paused && previewPath !== published) {
     $("demo").alt = title(current) + t(" in action", " 动态预览");
     $("demo").onload = () => {
-      if (items[current][0] === id) {
+      if (!paused && items[current][0] === id) {
         $("demo").hidden = false;
         $("preview").hidden = true;
       }
     };
-    $("demo").src = "../../" + id + "/demo.gif";
+    $("demo").src = previewPath + id + "/demo.gif";
   }
 }
 function render(group = "all") {
   $("cards").innerHTML = items
     .map(([id, type, desc], i) => {
       if (group !== "all" && group !== type) return "";
-      const live = deployed.has(id);
+
       return `<article><button data-i="${i}" aria-label="${t("Preview ", "预览 ")}${title(i)}"><canvas width="900" height="450"></canvas></button>
    <div class="content"><div class="eyebrow">0${i + 1} / ${category[type]}</div><h3>${title(i)}</h3><p>${desc}</p>
-    <div class="row"><a class="open" href="${app(i)}" target="_blank" rel="noreferrer">${live ? t("Open app", "打开应用") : t("Project", "查看项目")} ↗</a><a href="${repo(i)}${live ? "" : "/archive/refs/heads/main.zip"}" target="_blank" rel="noreferrer">${live ? "GitHub ↗" : "ZIP ↓"}</a></div>
+    <div class="row"><a class="open" href="${app(i)}" target="_blank" rel="noreferrer">${t("Open app", "打开应用")} ↗</a><a href="${repo(i)}" target="_blank" rel="noreferrer">GitHub ↗</a></div>
    </div></article>`;
     })
     .join("");
@@ -285,8 +328,10 @@ function render(group = "all") {
 }
 $("groups").onclick = (e) => {
   if (e.target.dataset.g) {
-    for (const b of $("groups").children)
+    for (const b of $("groups").children) {
       b.classList.toggle("active", b === e.target);
+      b.setAttribute("aria-pressed", String(b === e.target));
+    }
     render(e.target.dataset.g);
   }
 };
@@ -297,9 +342,11 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") select(current + 1);
   if (e.key === "ArrowLeft") select(current - 1);
 });
+for (const b of $("groups").children)
+  b.setAttribute("aria-pressed", String(b.classList.contains("active")));
 render();
-select(0);
+select(initial(), false);
 document.fonts.ready.then(() => {
-  render();
+  render($("groups").querySelector(".active").dataset.g);
   if (!$("preview").hidden) art($("preview"), current);
 });

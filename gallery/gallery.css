@@ -322,3 +322,51 @@ article h3 {
     scroll-behavior: auto;
   }
 }
+
+#address {
+  flex: 1;
+  padding-left: 8px;
+}
+.window {
+  padding-block: 9px;
+}
+.preview-action {
+  color: #dbe5de;
+  font:
+    11px Mono,
+    monospace;
+  background: #303b3c;
+  border-color: #435051;
+  border-radius: 7px;
+  padding: 5px 8px;
+}
+.preview-action:hover,
+.preview-action:focus-visible {
+  color: #efffd9;
+  background: #46534e;
+}
+.preview-action:focus-visible {
+  outline-color: #edffa0;
+}
+@media (max-width: 650px) {
+  .window {
+    gap: 4px;
+  }
+  #address {
+    padding-left: 4px;
+    font-size: 10px;
+  }
+  .preview-action {
+    padding: 5px;
+    font-size: 10px;
+  }
+  .window i {
+    width: 6px;
+    height: 6px;
+  }
+}
+@media (max-width: 390px) {
+  .window i {
+    display: none;
+  }
+}

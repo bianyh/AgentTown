@@ -62,6 +62,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 node --test tests/*.test.cjs
 npm install --no-save --package-lock=false playwright-core
 CHROME=/path/to/chromium node tests/browser.cjs
+CHROME=/path/to/chromium node tests/gallery.cjs
 ```
 
 欢迎提交可复现的问题。请提供虚构的最小示例、浏览器版本和预期行为，避免将真实私密文件上传到 Issue 或 PR。

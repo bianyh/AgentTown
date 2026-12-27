@@ -95,6 +95,44 @@ check(async (p, download) => {
   p.on("dialog", (d) => d.accept());
   await p.click("#private");
   assert.match(await p.innerText("#team"), /sensitive/);
+  // Test popup fallback with the source file name deliberately revealed.
+  await p.evaluate(() =>
+    Object.defineProperty(window, "documentPictureInPicture", {
+      value: undefined,
+      configurable: true,
+    }),
+  );
+  const [mini] = await Promise.all([
+    p.context().waitForEvent("page"),
+    p.click("#float"),
+  ]);
+  await mini.waitForSelector("canvas");
+  assert.doesNotMatch(
+    await mini.content(),
+    /private example|sensitive|npm test/,
+  );
+  assert.match(await mini.innerText("strong"), /Moss.*Testing/);
+  await mini.locator("button").first().click();
+  assert.match(await mini.innerText("strong"), /Ember/);
+  await mini.locator("button").last().click();
+  assert.match(await p.innerText("#pause"), /Resume/);
+  await p.click("#pause");
+  await p.click("#float");
+  await p.waitForSelector("#float[aria-pressed=false]");
+  await p.click("#downloadShift");
+  await p.fill("#firstStep", "5");
+  assert.equal(await p.isDisabled("#confirmShift"), true);
+  await p.fill("#firstStep", "2");
+  await p.click("#currentStep");
+  const clip = await download("#confirmShift");
+  assert.deepEqual(JSON.parse(clip), {
+    format: "agenttown/shift-v1",
+    desks: 2,
+    steps: [
+      [1, 0, 1],
+      [0, 1, 3],
+    ],
+  });
   await p.click("#private");
   assert.doesNotMatch(await p.innerText("#team"), /sensitive/);
   await p.selectOption("#weather", "rain");
@@ -111,6 +149,38 @@ check(async (p, download) => {
     require("node:fs").writeFileSync(process.env.GIF_FILE, gif);
   p.setDefaultTimeout(12000);
 
+  await p.setInputFiles("#files", file("clip.town", clip));
+  await p.waitForSelector('#mode:has-text("Activity replay")');
+  assert.equal(await p.isVisible("#private"), false);
+  assert.match(await p.innerText("#progress"), /2 \/ 2/);
+  await p.click("#all");
+  assert.equal(await p.locator("#events details").count(), 2);
+  await p.locator("#lanes canvas").first().press("Home");
+  assert.match(await p.innerText("#progress"), /0 \/ 2/);
+  await p.locator("#lanes canvas").last().press("ArrowRight");
+  assert.match(await p.innerText("#progress"), /1 \/ 2/);
+  await p.locator("#lanes canvas").first().click();
+  assert.match(await p.innerText("#team"), /Testing/);
+  await p.setInputFiles("#files", file("bad.town", '{"format":1}'));
+  await p.waitForSelector('#toast:has-text("invalid")');
+  assert.match(await p.innerText("#progress"), /2 \/ 2/);
+
+  await p.click("#reset");
+  await p.click("#inspect");
+  assert.equal(await p.locator("#lanes canvas").count(), 6);
+  await p.click("#nextFault");
+  assert.match(await p.innerText("#team .agent[aria-pressed=true]"), /Error/);
+  await p.click("#handoff");
+  assert.match(await p.innerText("#team .agent[aria-pressed=true]"), /Handoff/);
+  await p.locator("#lanes canvas").first().press("Home");
+  await p.selectOption("#speed", "100");
+  await p.check("#breakOnError");
+  await p.click("#replay");
+  await p.waitForSelector(
+    '#team .agent[aria-pressed=true] .job:has-text("Error")',
+  );
+  assert.equal((await p.innerText("#replay")).trim(), "Replay");
+  assert.match(await p.innerText("#progress"), /^8 \/ 105/);
   await p.click("#reset");
   // Simulate a browser handle whose file is appended after monitoring begins.
   await p.evaluate((log) => {
@@ -159,6 +229,13 @@ check(async (p, download) => {
     );
     await p.waitForSelector('.job:has-text("Error")', { timeout: 10000 });
     assert.doesNotMatch(await p.content(), /Failed privately/);
+    await p.click("#inspect");
+    await p.waitForSelector('#mode:has-text("Activity replay")');
+    await p.click("#nextFault");
+    assert.match(await p.innerText("#team .job"), /Error/);
+    await p.click("#returnWatch");
+    await p.waitForSelector('.job:has-text("Error")');
+    assert.match(await p.innerText("#mode"), /Local bridge/);
     await p.click("#reset");
   } finally {
     if (srv) await new Promise((done) => srv.close(done));

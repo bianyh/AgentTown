@@ -21,6 +21,20 @@ Open the `http://127.0.0.1:…/?live=1` address printed in your terminal. Use ei
 - Up to six pinned or recently modified files are shown. Discovery looks four subdirectories deep and stops at 1,600 directory entries or 400 logs per root. The last 2 MB of each log drive totals and the most recent 60 events go to the viewer. Use explicit files if your session tree is larger.
 - **GIF ↓** creates a six-second, 576 × 360 animated postcard. It samples the full timeline for imported snapshots and animates the latest poses for a live team. It draws only the office with fictional aliases. Review activity patterns before sharing.
 
+## Replay a whole team in 30 seconds
+
+[**Open the six-desk replay →**](https://bianyh.github.io/AgentTown/?tour=shift) · [Example .town file](examples/demo.town)
+
+1. The demo opens at the first failed test. Hit **Replay**. It stops at the next red mark, even at 100×. Use **Handoff** to jump to a delegation. Focus a track and press **← →** to step through just that desk.
+2. Choose **Save .town** and select an inclusive event range. The file contains only desk numbers, event types and poses in order. It leaves out prompts, code, clocks, filenames, aliases, usage and providers. The sequence still reveals activity patterns. Check it before sharing.
+3. Drop the file back onto the office. Desks start idle, and the horizontal axis counts events. A clip supports up to 5,000 steps per desk. **Review activity** temporarily pauses live monitoring. **Return to live** resumes it.
+
+### Keep the office next to your editor
+
+<p align="center"><img width="480" src="assets/mini-office.png" alt="A mini office with six residents and a pause button"></p>
+
+Click the small window between the camera and full screen. Switch desks and pause from the companion. It always uses fictional names. Keep the main tab open. AgentTown tries [Document Picture-in-Picture](https://developer.mozilla.org/en-US/docs/Web/API/DocumentPictureInPicture/requestWindow) where available and offers a regular popup elsewhere. Popups may need permission and background updates can slow down.
+
 ## From a terminal to a tiny team
 
 1. [Enter the office](https://bianyh.github.io/AgentTown/). Try **Moonlight**, press **1–6** to pick a desk, or use **Space** to freeze the scene.

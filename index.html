@@ -34,7 +34,11 @@
     <link rel="preload" as="script" href="session.js" />
     <link rel="preload" as="script" href="office.js" />
     <link rel="preload" as="script" href="watch.js" />
+    <link rel="preload" as="script" href="shift.js" />
+    <link rel="preload" as="script" href="lanes.js" />
+    <link rel="preload" as="script" href="companion.js" />
     <link rel="preload" as="script" href="app.js" />
+
     <link rel="preload" as="script" href="vendor/gifenc.js" />
     <link rel="preload" as="script" href="gif.js" />
   </head>
@@ -87,7 +91,7 @@
           hidden
           id="files"
           type="file"
-          accept=".jsonl,.ndjson,.log,.json,.txt"
+          accept=".town,.jsonl,.ndjson,.log,.json,.txt"
           multiple
         />
       </div>
@@ -118,6 +122,25 @@
               aria-label="Save anonymous postcard"
             >
               <i data-icon="camera"></i>
+            </button>
+            <button
+              class="bare"
+              id="float"
+              title="Open mini office"
+              aria-label="Open mini office"
+            >
+              <svg
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="M11 11h8v6h-8z" fill="currentColor" />
+              </svg>
             </button>
             <button
               class="bare"
@@ -155,6 +178,8 @@
               <option value="1">1×</option>
               <option value="2">2×</option>
               <option value="4">4×</option>
+              <option hidden value="20">20×</option>
+              <option hidden value="100">100×</option>
             </select>
             <button id="reset" class="mini">
               <i data-icon="reset"></i><span data-zh="演示">Demo</span>
@@ -170,6 +195,87 @@
           <div id="summary"></div>
         </aside>
       </div>
+      <section class="box timeline">
+        <div class="row">
+          <div class="grow">
+            <h2 data-zh="团队时间线">Team timeline</h2>
+            <small id="laneHint"></small>
+          </div>
+          <button class="mini" id="inspect">
+            <i data-icon="clock"></i
+            ><span data-zh="查看回放">Review activity</span>
+          </button>
+          <button class="mini" id="returnWatch" hidden data-zh="返回监看">
+            Return to live
+          </button>
+          <div id="markers" class="row" hidden>
+            <button
+              class="mini"
+              id="prevFault"
+              aria-label="Previous error"
+              title="Previous error"
+            >
+              <i data-icon="left"></i>
+            </button>
+            <button class="mini" id="nextFault"></button>
+            <button class="mini" id="handoff"></button>
+          </div>
+          <button class="mini mint" id="downloadShift">
+            <i data-icon="download"></i
+            ><span data-zh="导出 .town">Save .town</span>
+          </button>
+        </div>
+        <div id="lanes" hidden></div>
+        <div class="row laneInfo" hidden id="laneInfo">
+          <div class="row grow" id="legend"></div>
+          <label class="row"
+            ><input id="breakOnError" type="checkbox" /><span
+              data-zh="遇错暂停回放"
+              >Stop on error</span
+            ></label
+          >
+        </div>
+      </section>
+      <dialog id="shareShift">
+        <div class="row">
+          <h2 class="grow" data-zh="分享动作回放">Share an activity replay</h2>
+          <button class="bare" data-close aria-label="Close">
+            <i data-icon="x"></i>
+          </button>
+        </div>
+        <div class="stack">
+          <p
+            data-zh="只保存工位编号、事件类型和动作顺序。文件不含原文、时间、用量、文件名或自定义名字。接收者能看出任务节奏、错误和协作次数。"
+          >
+            Includes desk numbers, event types and poses in order. No text,
+            time, usage, filenames or custom names. Viewers can infer activity
+            patterns, errors and handoffs.
+          </p>
+          <div class="row shiftRange">
+            <label class="grow"
+              ><span data-zh="起始事件">First event</span
+              ><input id="firstStep" min="1" type="number" inputmode="numeric"
+            /></label>
+            <label class="grow"
+              ><span data-zh="结束事件">Last event</span
+              ><input id="lastStep" min="1" type="number" inputmode="numeric"
+            /></label>
+            <button class="mini" id="currentStep" data-zh="截至当前">
+              End here
+            </button>
+          </div>
+          <small id="shiftSize" aria-live="polite"></small>
+          <button class="cta" id="confirmShift">
+            <i data-icon="download"></i
+            ><span data-zh="下载回放 .town">Download .town replay</span>
+          </button>
+          <small
+            data-zh="用 AgentTown 打开 .town 即可回放。片段开头每个角色从空闲开始。"
+            >Drop the .town file into AgentTown to replay. Each desk starts idle
+            at the beginning of the clip.</small
+          >
+        </div>
+      </dialog>
       <section class="box feed">
         <div class="row">
           <h2 class="grow" data-zh="活动流">Activity log</h2>
@@ -306,7 +412,7 @@
     </div>
     <script
       src="ui.js"
-      data-files="session.js office.js watch.js vendor/gifenc.js gif.js app.js"
+      data-files="session.js office.js watch.js shift.js lanes.js companion.js vendor/gifenc.js gif.js app.js"
     ></script>
   </body>
 </html>

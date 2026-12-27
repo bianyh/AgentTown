@@ -56,6 +56,168 @@ let source = null,
   failed = false,
   nextScan = 0;
 const $scene = $("scene");
+$("reset").title = t("Return to demo", "返回演示");
+$("reset").setAttribute("aria-label", $("reset").title);
+let shiftIndex = null,
+  activityOnly = false,
+  reviewSource = null;
+const companion = makeCompanion($("float"), pause, () => {
+  if (crew.length) select((selected + 1) % crew.length);
+});
+const renderLanes = makeLanes($("lanes"), gotoEvent, jobs);
+function gotoEvent(i, n) {
+  selected = i;
+  filter = "focus";
+  playing = false;
+  seek(n);
+}
+function refreshTimeline() {
+  const on = !!shiftIndex;
+  $("markers").hidden = $("lanes").hidden = $("laneInfo").hidden = !on;
+  $("inspect").hidden = on;
+  $("returnWatch").hidden = !reviewSource;
+  $("inspect").disabled = $("downloadShift").disabled = !(
+    on || crew.some((a) => a.events.length)
+  );
+  for (const option of $("speed").options)
+    if (+option.value > 4) option.hidden = !on;
+  if (!on && +$("speed").value > 4) $("speed").value = "1";
+  if (on) {
+    const errors = shiftIndex.faults.length,
+      handoffs = shiftIndex.handoffs.length;
+    $("nextFault").textContent = t("Next error", "下个错误") + " · " + errors;
+    $("prevFault").disabled = $("nextFault").disabled = !errors;
+    $("handoff").textContent = t("Handoff", "任务交接") + " · " + handoffs;
+    $("handoff").disabled = !handoffs;
+    $("laneHint").textContent = t(
+      "Select a mark or use ← → on a row. Horizontal axis counts events.",
+      "点击标记或聚焦轨道后按 ← →。横轴为事件序号。",
+    );
+  } else {
+    $("laneHint").textContent = source
+      ? t(
+          "Review a copy of recent activity while live monitoring pauses.",
+          "回看最近的动作副本，实时监看将暂停。",
+        )
+      : t(
+          "Replay six desks side by side or save an activity-only clip.",
+          "同步回放六个工位，或导出仅含动作的片段。",
+        );
+  }
+  renderLanes(shiftIndex, crew, position, frames[position], selected);
+}
+$("prevFault").title = t("Previous error", "上个错误");
+$("prevFault").setAttribute("aria-label", $("prevFault").title);
+for (const [id, key, direction] of [
+  ["prevFault", "faults", -1],
+  ["nextFault", "faults", 1],
+  ["handoff", "handoffs", 1],
+])
+  $(id).onclick = () => {
+    if (!shiftIndex?.[key].length) return;
+    const n = Shift.jump(shiftIndex[key], position, direction);
+    gotoEvent(shiftIndex.rows[n - 1][0], n);
+  };
+function indexStreams() {
+  shiftIndex = Shift.build(streams, frames, Session.state);
+  position = frames.length - 1;
+  $("seek").max = position;
+  $("seek").value = position;
+  frameCounter = 0;
+  streams.forEach((events, i) => {
+    events.forEach((e, k) => {
+      const event = shiftIndex.lanes[i][k];
+      e.sequence = event.at;
+      e.state = event.state;
+    });
+    crew[i].events = events;
+    summarize(crew[i]);
+  });
+}
+function collectShift() {
+  if (shiftIndex) return shiftIndex;
+  const current = crew.map((a) => a.events.slice(-Shift.limit));
+  return Shift.build(current, LogSource.timeline(current), Session.state);
+}
+function openShift(text, back = null) {
+  const clip = Shift.parse(text);
+  generation++;
+  source = null;
+  reviewSource = back;
+  cache.clear();
+  reading = failed = playing = reveal = false;
+  activityOnly = true;
+  mode = "snapshot";
+  paused = reduceMotion;
+  filter = "focus";
+  selected = 0;
+  streams = clip.streams;
+  frames = clip.frames;
+  crew = streams.map((_, i) => ({
+    name: aliases[i],
+    meta: { vendor: "AgentTown" },
+  }));
+  indexStreams();
+  update();
+  say(
+    t(
+      "Activity replay · Fictional aliases · Text, time and token counts omitted.",
+      "动作回放 · 虚构别名 · 不含正文、时间和用量。",
+    ),
+  );
+}
+$("inspect").onclick = () => openShift(Shift.encode(collectShift()), source);
+$("returnWatch").onclick = () => {
+  if (reviewSource) connect(reviewSource);
+};
+let exportIndex;
+function rangePreview() {
+  const from = $("firstStep").valueAsNumber,
+    to = $("lastStep").valueAsNumber;
+  let size;
+  try {
+    size = Shift.encode(exportIndex, from, to).length;
+  } catch {
+    $("shiftSize").textContent =
+      t("Choose an inclusive range within ", "请选择有效区间 ") +
+      "1 – " +
+      exportIndex.rows.length;
+    $("confirmShift").disabled = true;
+    return;
+  }
+  $("confirmShift").disabled = false;
+  $("shiftSize").textContent =
+    `${fmt(to - from + 1)} / ${fmt(exportIndex.rows.length)} ${t("events", "条事件")} · ${fmt(size)} B`;
+}
+$("firstStep").oninput = $("lastStep").oninput = rangePreview;
+$("currentStep").onclick = () => {
+  $("lastStep").value = position;
+  if ($("firstStep").valueAsNumber > position) $("firstStep").value = 1;
+  rangePreview();
+};
+$("downloadShift").onclick = () => {
+  exportIndex = collectShift();
+  const total = exportIndex.rows.length;
+  $("firstStep").max = $("lastStep").max = total;
+  $("firstStep").value = 1;
+  $("lastStep").value = total;
+  $("currentStep").hidden = !shiftIndex || !position;
+  rangePreview();
+  $("shareShift").showModal();
+};
+$("confirmShift").onclick = () => {
+  const text = Shift.encode(
+    exportIndex,
+    $("firstStep").valueAsNumber,
+    $("lastStep").valueAsNumber,
+  );
+  save(new Blob([text], { type: "application/json" }), "agenttown.town");
+  $("shareShift").close();
+};
+$("shareShift").onclose = () => {
+  exportIndex = null;
+};
+
 function clock(ms) {
   return ms ? new Date(ms).toTimeString().slice(0, 8) : "—";
 }
@@ -77,10 +239,13 @@ function demoEvent(i, index, time) {
 function summarize(agent) {
   agent.metrics = Session.stats(agent.events);
   agent.latest = agent.events.findLast((e) => e.type !== "usage");
-  agent.state = Session.state(agent.latest);
+  agent.state = agent.latest?.state || Session.state(agent.latest);
 }
 function demo() {
   generation++;
+  activityOnly = false;
+  reviewSource = null;
+  shiftIndex = null;
   source = null;
   cache.clear();
   reading = false;
@@ -128,22 +293,49 @@ function advance() {
   update();
 }
 function draw() {
-  targets = office.draw(crew, { tick, weather: $("weather").value, selected });
+  const view = { tick, weather: $("weather").value, selected };
+  targets = office.draw(crew, view);
+  if (companion.active()) {
+    const mini = crew.map((a, i) => ({
+      name: aliases[i],
+      state: a.state,
+      position: a.position?.slice(),
+      lastTick: tick,
+    }));
+    const label = failed
+      ? t("Disconnected", "已断开")
+      : mini[selected]
+        ? mini[selected].name +
+          " · " +
+          jobs[mini[selected].state] +
+          " · " +
+          mini.length +
+          "/6"
+        : t("Waiting", "等待中");
+    companion.paint(mini, view, label, paused);
+  }
 }
 function controls() {
-  $("private").hidden = mode === "demo" || !!source?.local;
+  $("private").hidden = mode === "demo" || !!source?.local || activityOnly;
   $("mode").textContent =
     mode === "demo"
       ? t("Demo team", "演示团队")
       : mode === "snapshot"
-        ? t("Snapshot", "日志快照")
+        ? activityOnly
+          ? t("Activity replay", "动作回放")
+          : t("Snapshot", "日志快照")
         : failed
           ? t("Disconnected", "连接中断")
           : paused
             ? t("Monitoring paused", "已暂停监看")
-            : source?.local
-              ? t("Local bridge", "本机助手")
-              : t("Watching locally", "本机监看");
+            : activityOnly
+              ? t(
+                  "This replay contains actions only. No log text was included.",
+                  "该回放仅包含动作，不含日志原文。",
+                )
+              : source?.local
+                ? t("Local bridge", "本机助手")
+                : t("Watching locally", "本机监看");
   $("led").className = failed ? "stale" : source && !paused ? "live" : "";
   $("pause").innerHTML =
     icon(paused ? "play" : "pause", 15) +
@@ -168,6 +360,8 @@ function controls() {
     ? t("Hide details", "隐藏详情")
     : t("Show details", "显示详情");
   $("rename").disabled = !crew.length;
+  $("replay").disabled = mode === "snapshot" && !shiftIndex;
+  refreshTimeline();
 }
 function update() {
   controls();
@@ -182,7 +376,7 @@ function update() {
       const color = Office.colors[i];
       return `<button class="agent" data-seat="${i}" aria-pressed="${i === selected}" style="--color:${color}">
     <canvas width="42" height="42" class="portrait" aria-hidden="true"></canvas>
-    <span class="grow"><strong class="clamp">${esc(a.name)}</strong><small class="clamp">${esc(a.meta.vendor)} · ${compact(a.metrics.tokens)} tk</small></span>
+    <span class="grow"><strong class="clamp">${esc(a.name)}</strong><small class="clamp">${esc(a.meta.vendor)} · ${activityOnly ? fmt(a.events.length) + " " + t("events", "条") : compact(a.metrics.tokens) + " tk"}</small></span>
     <span class="job" style="${a.state === "error" ? "--color:#ff9482" : ""}">${jobs[a.state]}</span></button>`;
     })
     .join("");
@@ -193,10 +387,17 @@ function update() {
     );
   if (lastFocus != null)
     $("team").children[lastFocus]?.focus({ preventScroll: true });
-  const sum = (k) => crew.reduce((s, a) => s + a.metrics[k], 0);
+  const sum = (k) =>
+    crew.reduce(
+      (s, a) => s + (k === "events" ? a.events.length : a.metrics[k]),
+      0,
+    );
   $("summary").innerHTML = [
     ["calls", t("Calls", "工具调用")],
-    ["tokens", t("Tokens", "令牌数")],
+    [
+      activityOnly ? "events" : "tokens",
+      activityOnly ? t("Events", "事件") : t("Tokens", "令牌数"),
+    ],
     ["errors", t("Errors", "错误")],
   ]
     .map(
@@ -220,7 +421,7 @@ function feed() {
             .reverse()
             .map((e) => ({ a, i, e })),
     )
-    .sort((a, b) => b.e.time - a.e.time)
+    .sort((a, b) => (b.e.sequence ?? b.e.time) - (a.e.sequence ?? a.e.time))
     .slice(0, 60);
   const open = new Set(
     [...$("events").querySelectorAll("details[open]")].map(
@@ -245,7 +446,7 @@ function feed() {
                   "详情已隐藏。请确认周围环境安全后再显示日志。",
                 );
         return `<details data-id="${id}" ${open.has(id) ? "open" : ""}><summary>
-    <small>${clock(e.time)}</small><b style="color:${Office.colors[i]}" class="clamp">${esc(a.name)}</b>
+    <small>${activityOnly ? "#" + e.sequence : clock(e.time)}</small><b style="color:${Office.colors[i]}" class="clamp">${esc(a.name)}</b>
     <span class="clamp">${esc(title)} ${e.duration ? "<small>" + e.duration + "ms</small>" : ""}</span>
     <small>${esc(jobs[e.state || Session.state(e)])} ＋</small>
     </summary><pre>${esc(text)}</pre></details>`;
@@ -322,6 +523,7 @@ $("rename").onclick = () => {
 function pause() {
   paused = !paused;
   controls();
+  draw();
   if (!paused && source) poll();
 }
 $("pause").onclick = pause;
@@ -440,15 +642,9 @@ async function read(s, g) {
       summarize(a);
     }
     if (s.once) {
-      streams = crew.map((a) => a.events.slice(-5000));
+      streams = crew.map((a) => a.events.slice(-Shift.limit));
       frames = LogSource.timeline(streams);
-      position = frames.length - 1;
-      $("seek").max = position;
-      $("seek").value = position;
-      crew.forEach((a, i) => {
-        a.events = streams[i];
-        summarize(a);
-      });
+      indexStreams();
     }
     selected = Math.max(
       0,
@@ -554,6 +750,9 @@ async function poll() {
 }
 async function connect(s) {
   generation++;
+  activityOnly = false;
+  reviewSource = null;
+  shiftIndex = null;
   reading = false;
   selected = 0;
   crew = [];
@@ -578,7 +777,24 @@ async function connect(s) {
     }
   } else await poll();
 }
-function snapshot(files) {
+async function snapshot(files) {
+  if (files.some((f) => /\.town$/i.test(f.name))) {
+    if (files.length !== 1)
+      return toast(
+        t("Open one .town file at a time.", "一次只能打开一个 .town 文件。"),
+      );
+    const gen = generation;
+    try {
+      if (files[0].size > 500000) throw Error();
+      const text = await files[0].text();
+      if (gen === generation) openShift(text);
+    } catch {
+      toast(
+        t("This .town file is invalid or too large.", "该回放文件无效或过大。"),
+      );
+    }
+    return;
+  }
   if (files.length > 6)
     toast(t("Opening the first six logs.", "仅打开前六个日志。"));
   if (files.length) connect({ once: true, handles: files.slice(0, 6) });
@@ -621,13 +837,20 @@ $("files").onchange = (e) => {
   snapshot([...e.target.files]);
   e.target.value = "";
 };
-fileDrop(t("Drop session logs", "放下会话日志"), snapshot);
+fileDrop(
+  t("Drop session logs or one .town replay", "放下会话日志或一个 .town 回放"),
+  snapshot,
+);
 document.addEventListener("keydown", (e) => {
-  if (typing(e) || e.target.tagName === "BUTTON") return;
+  if (e.defaultPrevented || typing(e) || e.target.tagName === "BUTTON") return;
   if (/^[1-6]$/.test(e.key)) select(+e.key - 1);
   if (e.code === "Space") {
     e.preventDefault();
     pause();
+  }
+  if (e.key === "ArrowLeft" && shiftIndex) {
+    playing = false;
+    seek(position - 1);
   }
   if (e.key === "ArrowRight" && mode !== "watch") $("step").click();
 });
@@ -647,6 +870,13 @@ guide(
     ),
   ],
   [
+    t("Studio replay & mini office", "动作回放与悬浮办公室"),
+    t(
+      "Review activity pauses monitoring. Pick an error or handoff and use the arrow keys to inspect a lane. Save a .town clip or drop one here. The mini office uses fictional aliases and may open as a popup.",
+      "查看回放会暂停监看。跳转到错误或协作事件，聚焦轨道后用方向键逐条查看。可导出或拖入 .town 片段。悬浮办公室使用虚构名字，部分浏览器会打开独立窗口。",
+    ),
+  ],
+  [
     t("Shortcuts & privacy", "快捷键与隐私"),
     t(
       "1–6 select a desk. Space pauses, → steps the demo. The camera exports a nameless PNG with fictional aliases. Actual logs never leave this page.",
@@ -661,14 +891,19 @@ setInterval(() => {
   }
 }, 500);
 setInterval(() => {
-  if (!paused && !document.hidden) {
+  if (!paused && (!document.hidden || companion.active())) {
     tick++;
     if (mode === "demo" && (frameCounter += +$("speed").value) >= 32) {
       frameCounter = 0;
       advance();
     } else if (playing && (frameCounter += +$("speed").value) >= 14) {
-      frameCounter = 0;
-      seek(position + 1);
+      const amount = Math.floor(frameCounter / 14);
+      frameCounter %= 14;
+      const stop =
+        $("breakOnError").checked &&
+        shiftIndex.faults.find((n) => n > position && n <= position + amount);
+      if (stop) gotoEvent(shiftIndex.rows[stop - 1][0], stop);
+      else seek(position + amount);
     } else draw();
   }
 }, 1000 / 14);
@@ -678,7 +913,15 @@ $("resumeLocal").onclick = () => {
   connect({ local: true });
 };
 if (localMode) connect({ local: true });
-else demo();
+else {
+  demo();
+  if (params.get("tour") === "shift") {
+    $("inspect").click();
+    $("nextFault").click();
+    $("breakOnError").checked = true;
+    $("speed").value = "4";
+  }
+}
 document.fonts.ready.then(draw);
 
 // A deterministic six-second clip. Render only the office with fictional names.
@@ -712,7 +955,8 @@ $("gif").onclick = async () => {
         for (const [j, a] of team.entries()) {
           let cursor = counts[j] - 1;
           while (cursor >= 0 && events[j][cursor].type === "usage") cursor--;
-          a.state = Session.state(events[j][cursor]);
+          a.state =
+            events[j][cursor]?.state || Session.state(events[j][cursor]);
         }
       } else if (training && i > 0 && i % 10 === 0) {
         const j = ((step + Math.floor(i / 10)) * 5 + 3) % team.length;
